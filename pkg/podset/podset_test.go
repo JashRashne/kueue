@@ -733,6 +733,27 @@ func TestMergeRestore(t *testing.T) {
 	}
 }
 
+func TestRestorePodSpecReorderedTolerations(t *testing.T) {
+	toleration1 := corev1.Toleration{Key: "t1", Operator: corev1.TolerationOpExists}
+	toleration2 := corev1.Toleration{Key: "t2", Operator: corev1.TolerationOpExists}
+	podSet := utiltestingapi.MakePodSet("", 1).
+		Toleration(toleration1).
+		Toleration(toleration2).
+		Obj()
+	wantPodSet := utiltestingapi.MakePodSet("", 1).
+		Toleration(toleration2).
+		Toleration(toleration1).
+		Obj()
+	restoreInfo := FromPodSet(wantPodSet)
+
+	if changed := RestorePodSpec(&podSet.Template.ObjectMeta, &podSet.Template.Spec, restoreInfo); !changed {
+		t.Error("Expected reordered tolerations to report a restore change")
+	}
+	if diff := cmp.Diff(wantPodSet.Template, podSet.Template, cmpopts.EquateEmpty()); diff != "" {
+		t.Errorf("Unexpected template (-want/+got):\n%s", diff)
+	}
+}
+
 func TestAddOrUpdateLabel(t *testing.T) {
 	cases := map[string]struct {
 		info     PodSetInfo
